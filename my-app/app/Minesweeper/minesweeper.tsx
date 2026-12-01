@@ -8,14 +8,16 @@ type Cell  = {
   adjacent: number;
 };
 
-const ROWS = 9;
-const COLS = 9;
-const MINES = 10;
+const DIFFICULTIES = {
+  easy: { rows: 9, cols: 9, mines: 10 },
+  medium: { rows: 16, cols: 16, mines: 40 },
+  hard: { rows: 24, cols: 24, mines: 99 },
+};
 
 type GameStatus = "playing" | "won" | "lost";
 
-function createEmptyBoard(): Cell[] {
-  return Array.from({ length: ROWS * COLS }, () => ({
+function createEmptyBoard(rows: number, cols: number): Cell[] {
+  return Array.from({ length: rows * cols }, () => ({
     mine: false,
     revealed: false,
     flagged: false,
@@ -23,8 +25,8 @@ function createEmptyBoard(): Cell[] {
   }));
 }
 
-function generateBoard(firstClick: number, oldBoard: Cell[]): Cell[] {
-  const board = createEmptyBoard();
+function generateBoard(firstClick: number, oldBoard: Cell[], rows: number, cols: number, mines: number): Cell[] {
+  const board = createEmptyBoard(rows, cols);
 
   // Keep flags placed before the first reveal
   board.forEach((cell, i) => {
@@ -36,7 +38,7 @@ function generateBoard(firstClick: number, oldBoard: Cell[]): Cell[] {
     .map((_, i) => i)
     .filter((i) => i !== firstClick && !board[i].flagged);
 
-  for (let i = 0; i < MINES; i++) {
+  for (let i = 0; i < mines; i++) {
     const randomIndex = Math.floor(Math.random() * available.length);
     const mineIndex = available.splice(randomIndex, 1)[0];
     board[mineIndex].mine = true;
@@ -46,17 +48,16 @@ function generateBoard(firstClick: number, oldBoard: Cell[]): Cell[] {
   board.forEach((cell, index) => {
     if (cell.mine) return;
 
-    const neighbors = getNeighbors(index);
-
+    const neighbors = getNeighbors(index, rows, cols);
     cell.adjacent = neighbors.filter((i) => board[i].mine).length;
   });
 
   return board;
 }
 
-function getNeighbors(index: number): number[] {
-  const row = Math.floor(index / COLS);
-  const col = index % COLS;
+function getNeighbors(index: number, rows: number, cols: number): number[] {
+  const row = Math.floor(index / cols);
+  const col = index % cols;
   const neighbors: number[] = [];
 
   for (let r = -1; r <= 1; r++) {
@@ -68,11 +69,11 @@ function getNeighbors(index: number): number[] {
 
       if (
         newRow >= 0 &&
-        newRow < ROWS &&
+        newRow < rows &&
         newCol >= 0 &&
-        newCol < COLS
+        newCol < cols
       ) {
-        neighbors.push(newRow * COLS + newCol);
+        neighbors.push(newRow * cols + newCol);
       }
     }
   }
@@ -80,7 +81,7 @@ function getNeighbors(index: number): number[] {
   return neighbors;
 }
 
-function revealCells(board: Cell[], start: number): Cell[] {
+function revealCells(board: Cell[], start: number, rows: number, cols: number): Cell[] {
   const updated = board.map((cell) => ({ ...cell }));
   const queue = [start];
 
@@ -94,7 +95,7 @@ function revealCells(board: Cell[], start: number): Cell[] {
 
     // Reveal surrounding empty cells automatically
     if (cell.adjacent === 0) {
-      getNeighbors(index).forEach((neighbor) => {
+      getNeighbors(index, rows, cols).forEach((neighbor) => {
         if (
           !updated[neighbor].revealed &&
           !updated[neighbor].flagged &&
@@ -110,11 +111,25 @@ function revealCells(board: Cell[], start: number): Cell[] {
 }
 
 export default function App() {
-  const [board, setBoard] = useState<Cell[]>(createEmptyBoard);
+  const [difficulty, setDifficulty] = useState<keyof typeof DIFFICULTIES>("easy");
+  const { rows: ROWS, cols: COLS, mines: MINES } = DIFFICULTIES[difficulty];
+  {console.log("ROWS", ROWS)}
+  {console.log("COLS", COLS)}
+  const [board, setBoard] = useState<Cell[]>(createEmptyBoard(ROWS, COLS));
   const [started, setStarted] = useState(false);
   const [status, setStatus] = useState<GameStatus>("playing");
   const [flags, setFlags] = useState(0);
   const [timer, setTimer] = useState(0);
+  {console.log("board", board)}
+  {console.log(ROWS, COLS)}
+  {console.log("difficulty", difficulty)}
+
+  // Reset the board whenever the difficulty changes
+  useEffect(() => {
+    setBoard(createEmptyBoard(ROWS, COLS));
+    setStatus("playing");
+  }, [difficulty, ROWS, COLS]);
+  
 
   // Game timer
   useEffect(() => {
@@ -148,7 +163,7 @@ export default function App() {
 
     // Generate mines on the first click
     if (!started) {
-      updatedBoard = generateBoard(index, board);
+      updatedBoard = generateBoard(index, board, ROWS, COLS, MINES);
       setStarted(true);
     }
 
@@ -163,7 +178,7 @@ export default function App() {
       return;
     }
 
-    updatedBoard = revealCells(updatedBoard, index);
+    updatedBoard = revealCells(updatedBoard, index, ROWS, COLS);
 
     setBoard(updatedBoard);
     checkWin(updatedBoard);
@@ -184,7 +199,7 @@ export default function App() {
   }
 
   function restartGame() {
-    setBoard(createEmptyBoard());
+    setBoard(createEmptyBoard(ROWS, COLS));
     setStarted(false);
     setStatus("playing");
     setFlags(0);
@@ -196,6 +211,11 @@ export default function App() {
       <div className="game-container">
         <h1>MINESWEEPER</h1>
         <p className="subtitle">Find the mines. Stay alive!</p>
+        <div className="difficulty-selector">
+        <button onClick={() => setDifficulty("easy")}>Easy</button>
+        <button onClick={() => setDifficulty("medium")}>Medium</button>
+        <button onClick={() => setDifficulty("hard")}>Hard</button>
+      </div>
 
         <div className="game-header">
           <div className="counter">
@@ -213,7 +233,14 @@ export default function App() {
           </div>
         </div>
 
-        <div className="board">
+
+
+        <div className="board"
+            style={{
+              '--rows': ROWS,
+              '--cols': COLS,
+            } as React.CSSProperties}
+        >
           {board.map((cell, index) => (
             <button
               key={index}
