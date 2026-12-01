@@ -11,7 +11,7 @@ type Cell  = {
 const DIFFICULTIES = {
   easy: { rows: 9, cols: 9, mines: 10 },
   medium: { rows: 16, cols: 16, mines: 40 },
-  hard: { rows: 24, cols: 24, mines: 99 },
+  hard: { rows: 16, cols: 24, mines: 99 },
 };
 
 type GameStatus = "playing" | "won" | "lost";
@@ -113,16 +113,11 @@ function revealCells(board: Cell[], start: number, rows: number, cols: number): 
 export default function App() {
   const [difficulty, setDifficulty] = useState<keyof typeof DIFFICULTIES>("easy");
   const { rows: ROWS, cols: COLS, mines: MINES } = DIFFICULTIES[difficulty];
-  {console.log("ROWS", ROWS)}
-  {console.log("COLS", COLS)}
   const [board, setBoard] = useState<Cell[]>(createEmptyBoard(ROWS, COLS));
   const [started, setStarted] = useState(false);
   const [status, setStatus] = useState<GameStatus>("playing");
   const [flags, setFlags] = useState(0);
   const [timer, setTimer] = useState(0);
-  {console.log("board", board)}
-  {console.log(ROWS, COLS)}
-  {console.log("difficulty", difficulty)}
 
   // Reset the board whenever the difficulty changes
   useEffect(() => {
@@ -212,9 +207,9 @@ export default function App() {
         <h1>MINESWEEPER</h1>
         <p className="subtitle">Find the mines. Stay alive!</p>
         <div className="difficulty-selector">
-        <button onClick={() => setDifficulty("easy")}>Easy</button>
-        <button onClick={() => setDifficulty("medium")}>Medium</button>
-        <button onClick={() => setDifficulty("hard")}>Hard</button>
+        <button className="difficulty-button" onClick={() => setDifficulty("easy")}>Easy</button>
+        <button className="difficulty-button" onClick={() => setDifficulty("medium")}>Medium</button>
+        <button className="difficulty-button" onClick={() => setDifficulty("hard")}>Hard</button>
       </div>
 
         <div className="game-header">
